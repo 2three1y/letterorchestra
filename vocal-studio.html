@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Vocal Studio: beat, vocals, 8D and WAV export</title>
+<meta name="description" content="A VoiceOver friendly vocal mixer: align vocal takes over a beat, gain, 800 Hz muffle, 8D panner, and WAV export in the browser.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#vs-main">Skip to vocal studio</a>
+<main id="vs-main">
+  <h1>Vocal Studio</h1>
+  <p class="intro">Lay your vocal takes over a beat, then play it or render it to a WAV file. Works with VoiceOver.</p>
+  <p class="hint"><a href="index.html">Back to KeyJam</a></p>
+
+  <div class="sound">
+    <button type="button" id="vs-sound-on">Turn audio on</button>
+  </div>
+  <p id="vs-status" class="status live" role="status" aria-live="polite"></p>
+  <p id="vs-error" class="status" role="alert"></p>
+
+  <section aria-labelledby="vs-files-h">
+    <h2 id="vs-files-h">Load audio</h2>
+    <p class="hint">Choose your beat and your vocal takes. Beat is an MP3 or WAV. Vocal takes can be WAV, MP3 or M4A. AMR files may not play in Safari, so convert them to M4A or WAV first.</p>
+    <label for="vs-beat-file">Beat file</label>
+    <input type="file" id="vs-beat-file" accept="audio/*">
+    <label for="vs-take1-file">Vocal take 1 file</label>
+    <input type="file" id="vs-take1-file" accept="audio/*">
+    <label for="vs-take2-file">Vocal take 2 file</label>
+    <input type="file" id="vs-take2-file" accept="audio/*">
+    <p id="vs-loaded" class="hint">Nothing loaded yet.</p>
+  </section>
+
+  <section aria-labelledby="vs-align-h">
+    <h2 id="vs-align-h">Alignment</h2>
+    <label for="vs-takes">Vocal to use</label>
+    <select id="vs-takes">
+      <option value="1">Take 1</option>
+      <option value="2">Take 2</option>
+      <option value="12">Take 1, then take 2</option>
+    </select>
+    <label for="vs-offset">Vocal start offset, in seconds</label>
+    <input type="number" id="vs-offset" min="0" max="120" step="0.05" value="1.0">
+    <label for="vs-bpm">Beat tempo, in BPM (used for the 8D sweep reference)</label>
+    <input type="number" id="vs-bpm" min="60" max="200" step="1" value="120">
+  </section>
+
+  <section aria-labelledby="vs-gain-h">
+    <h2 id="vs-gain-h">Gain</h2>
+    <label for="vs-beat-gain">Beat volume: <output id="vs-beat-gain-out">85</output> percent</label>
+    <input type="range" id="vs-beat-gain" min="0" max="150" step="5" value="85">
+    <label for="vs-vocal-gain">Vocal volume: <output id="vs-vocal-gain-out">110</output> percent</label>
+    <input type="range" id="vs-vocal-gain" min="0" max="150" step="5" value="110">
+    <label for="vs-master-gain">Master volume: <output id="vs-master-gain-out">100</output> percent</label>
+    <input type="range" id="vs-master-gain" min="0" max="150" step="5" value="100">
+  </section>
+
+  <section aria-labelledby="vs-fx-h">
+    <h2 id="vs-fx-h">Effects</h2>
+    <p class="hint">Each effect is a button. It says On or Off in its text.</p>
+    <button type="button" id="vs-muffle-vocal" aria-pressed="false">800 Hz muffle on vocal: Off</button>
+    <button type="button" id="vs-muffle-mix" aria-pressed="false">800 Hz muffle on whole mix: Off</button>
+    <button type="button" id="vs-panner" aria-pressed="false">8D panner: Off</button>
+    <label for="vs-pan-rate">8D sweep rate: <output id="vs-pan-rate-out">0.5</output> Hz</label>
+    <input type="range" id="vs-pan-rate" min="0.1" max="2" step="0.05" value="0.5">
+  </section>
+
+  <section aria-labelledby="vs-play-h">
+    <h2 id="vs-play-h">Playback</h2>
+    <div class="row">
+      <button type="button" id="vs-play" class="play">Play mix</button>
+      <button type="button" id="vs-stop" class="stop">Stop</button>
+      <button type="button" id="vs-restart">Restart from beginning</button>
+    </div>
+    <p class="hint">Escape also stops playback.</p>
+  </section>
+
+  <section aria-labelledby="vs-export-h">
+    <h2 id="vs-export-h">Render and export</h2>
+    <div class="row">
+      <button type="button" id="vs-render">Render mix</button>
+    </div>
+    <p class="hint">Rendering uses the same settings as playback and takes a moment. When it is done, a download button appears.</p>
+    <p id="vs-render-status" class="status"></p>
+    <p><a id="vs-download" href="#" hidden download="vocal-mix.wav">Download mix as WAV</a></p>
+    <h3>Preview the rendered mix</h3>
+    <audio id="vs-rendered-audio" controls preload="none">Your browser does not support audio playback.</audio>
+  </section>
+
+  <section aria-labelledby="vs-keys-h">
+    <h2 id="vs-keys-h">Keyboard shortcuts</h2>
+    <ul>
+      <li>Space: play or stop the mix.</li>
+      <li>Escape: stop everything.</li>
+    </ul>
+  </section>
+</main>
+<script src="vocal-studio.js"></script>
+</body>
+</html>
