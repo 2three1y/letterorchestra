@@ -196,14 +196,11 @@
   $('vs-stop').addEventListener('click', function () { stopPlayback(false); });
   $('vs-restart').addEventListener('click', playMix);
 
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') { stopPlayback(false); return; }
-    var tag = (e.target && e.target.tagName) || '';
-    if (e.key === ' ' && !/INPUT|TEXTAREA|SELECT|BUTTON|AUDIO/.test(tag)) {
-      e.preventDefault();
-      if (state.playing) stopPlayback(false); else playMix();
-    }
+  // Escape stops everything. Space is left to the Beat studio so one key never starts two players.
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" || e.key === "Esc") { stopPlayback(false); }
   });
+
 
   function toggle(btnId, key, label) {
     $(btnId).addEventListener('click', function () {
