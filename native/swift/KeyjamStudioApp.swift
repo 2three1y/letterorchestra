@@ -5,9 +5,26 @@
 // Letters a-z play pentatonic synth notes, digits 0-9 trigger drum hits,
 // "!" is a crash, "?" a blip, "." a click. Text is a multi-line sequencer:
 // each line is a track, each character is one eighth-note step.
+//
+// Studio name: the title shown in the header, the window title, and the VoiceOver
+// heading all follow the user's studio name, stored in UserDefaults under "studio_name".
 
 import SwiftUI
 import AVFoundation
+
+// MARK: - Studio name
+
+enum StudioName {
+    static let key = "studio_name"
+    static let defaultName = "Keyclack Studio"
+    static let maxLength = 40
+
+    /// Trims whitespace, caps length, and falls back to the default when blank.
+    static func normalized(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? defaultName : String(trimmed.prefix(maxLength))
+    }
+}
 
 // MARK: - Theme (FL Studio inspired dark palette)
 
@@ -401,40 +418,94 @@ struct StepGridView: View {
     }
 }
 
+/// Settings sheet where the user renames the studio. Stored in UserDefaults via @AppStorage.
+struct StudioSettingsView: View {
+    @AppStorage(StudioName.key) var studioName: String = StudioName.defaultName
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Studio name", text: $studioName)
+                        .accessibilityLabel("Studio name")
+                        .accessibilityHint("Changes the heading and window title. Leave blank to use \(StudioName.defaultName).")
+                    Button("Reset to \(StudioName.defaultName)") {
+                        studioName = StudioName.defaultName
+                    }
+                    .accessibilityHint("Restores the default studio name")
+                } footer: {
+                    Text("Your studio name appears in the header and is announced by VoiceOver as the heading.")
+                }
+            }
+            .navigationTitle("Studio settings")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+    }
+}
+
 struct ContentView: View {
     @StateObject private var seq = Sequencer()
     @StateObject private var phrases = PhraseStore()
+    @AppStorage(StudioName.key) var studioName: String = StudioName.defaultName
+    @State private var showSettings = false
     @State private var text = ""
     @State private var lastValue = ""
     @State private var volume: Double = 0.5
     @State private var lastPlayed = ""
 
+    private var displayName: String { StudioName.normalized(studioName) }
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                header
-                textSection
-                transportSection
-                StepGridView(seq: seq)
-                    .padding()
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Theme.panel))
-                pinsSection
-                padGrid
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    header
+                    textSection
+                    transportSection
+                    StepGridView(seq: seq)
+                        .padding()
+                        .background(RoundedRectangle(cornerRadius: 10).fill(Theme.panel))
+                    pinsSection
+                    padGrid
+                }
+                .padding()
             }
-            .padding()
+            .background(Theme.charcoal.ignoresSafeArea())
+            .foregroundColor(Theme.text)
+            .navigationTitle(displayName)
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        showSettings = true
+                    } label: {
+                        Label("Studio settings", systemImage: "gearshape")
+                    }
+                    .accessibilityLabel("Studio settings")
+                    .accessibilityHint("Change the studio name")
+                }
+            }
+            .sheet(isPresented: $showSettings) {
+                StudioSettingsView()
+            }
         }
-        .background(Theme.charcoal.ignoresSafeArea())
-        .foregroundColor(Theme.text)
         .preferredColorScheme(.dark)
     }
 
     private var header: some View {
         HStack {
-            Text("KEYJAM STUDIO").font(.title2.weight(.heavy)).foregroundColor(Theme.neonGreen)
+            Text(displayName)
+                .font(.title2.weight(.heavy))
+                .foregroundColor(Theme.neonGreen)
+                .accessibilityLabel(displayName)
+                .accessibilityAddTraits(.isHeader)
             Spacer()
             Text("Letters: notes  |  Digits: drums").font(.caption).foregroundColor(Theme.neonCyan)
         }
-        .accessibilityElement(children: .combine)
     }
 
     private var textSection: some View {
@@ -496,7 +567,10 @@ struct ContentView: View {
 
     private var pinsSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Pinned phrases").font(.headline).foregroundColor(Theme.neonOrange)
+            Text("Pinned phrases")
+                .font(.headline)
+                .foregroundColor(Theme.neonOrange)
+                .accessibilityAddTraits(.isHeader)
             ForEach(phrases.pins, id: \.self) { pin in
                 HStack {
                     Button(pin) { text = pin; playPhrase(pin) }
@@ -521,7 +595,10 @@ struct ContentView: View {
         let letters = ["a", "e", "i", "o", "u", "k", "m", "s"]
         let digits = (0...9).map { String($0) }
         return VStack(alignment: .leading, spacing: 8) {
-            Text("Sound pads").font(.headline).foregroundColor(Theme.neonCyan)
+            Text("Sound pads")
+                .font(.headline)
+                .foregroundColor(Theme.neonCyan)
+                .accessibilityAddTraits(.isHeader)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 64))], spacing: 8) {
                 ForEach(letters, id: \.self) { l in
                     PadButton(title: l.uppercased(), color: Theme.neonGreen, active: lastPlayed == l,
