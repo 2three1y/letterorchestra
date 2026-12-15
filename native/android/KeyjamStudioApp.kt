@@ -5,9 +5,14 @@
 // Letters a-z play pentatonic synth notes, digits 0-9 trigger drum hits,
 // "!" crash, "?" blip, "." click. Audio is synthesized in real time with AudioTrack.
 // No asset files are required.
+//
+// Studio name: the header, the activity/window title, and the accessibility heading all
+// follow the user's studio name, stored in SharedPreferences ("keyclack_prefs", key "studio_name").
 
 package dev.keyjam.studio
 
+import android.content.Context
+import android.content.SharedPreferences
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
@@ -29,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextStyle
@@ -47,6 +53,30 @@ object KeyjamColors {
     val NeonOrange = Color(0xFFFF9E1C)
     val NeonCyan = Color(0xFF00E6FF)
     val Text = Color(0xFFF2F2F7)
+}
+
+/** Studio display name: default branding plus SharedPreferences persistence. */
+object StudioName {
+    const val DEFAULT = "Keyclack Studio"
+    const val MAX_LENGTH = 40
+    private const val PREFS = "keyclack_prefs"
+    private const val KEY = "studio_name"
+
+    fun prefs(context: Context): SharedPreferences =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun load(context: Context): String =
+        normalize(prefs(context).getString(KEY, DEFAULT) ?: DEFAULT)
+
+    fun save(context: Context, name: String) {
+        prefs(context).edit().putString(KEY, normalize(name)).apply()
+    }
+
+    /** Trims whitespace, caps length, and falls back to the default when blank. */
+    fun normalize(raw: String): String {
+        val trimmed = raw.trim()
+        return if (trimmed.isEmpty()) DEFAULT else trimmed.take(MAX_LENGTH)
+    }
 }
 
 private val PENTA = intArrayOf(0, 2, 4, 7, 9)
@@ -252,13 +282,49 @@ fun KeyjamTheme(content: @Composable () -> Unit) {
 }
 
 @Composable
-fun KeyjamStudioScreen() {
+fun StudioSettingsDialog(
+    currentName: String,
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var draft by remember { mutableStateOf(currentName) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Studio settings", modifier = Modifier.semantics { heading() }) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it.take(StudioName.MAX_LENGTH) },
+                    label = { Text("Studio name") },
+                    singleLine = true,
+                    supportingText = { Text("Shown in the header and announced as the heading. Blank resets to ${StudioName.DEFAULT}.") },
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Studio name" },
+                )
+                TextButton(
+                    onClick = { draft = StudioName.DEFAULT },
+                    modifier = Modifier.semantics { contentDescription = "Reset studio name to ${StudioName.DEFAULT}" },
+                ) { Text("Reset to ${StudioName.DEFAULT}") }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(StudioName.normalize(draft)) }) { Text("Save") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        },
+    )
+}
+
+@Composable
+fun KeyjamStudioScreen(studioName: String, onStudioNameChange: (String) -> Unit) {
     val rows = remember { listOf(Drum.KICK, Drum.SNARE, Drum.HAT, Drum.CLAP) }
     val grid = remember { List(rows.size) { mutableStateListOf(*Array(16) { false }) } }
     var bpm by remember { mutableIntStateOf(120) }
     var playing by remember { mutableStateOf(false) }
     var currentStep by remember { mutableIntStateOf(-1) }
     var text by remember { mutableStateOf("") }
+    var showSettings by remember { mutableStateOf(false) }
     val pins = remember { mutableStateListOf("hello world!", "boots and cats 1234", "la la la. la la la?", "bonk 1 bonk 2 bonk 3!") }
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
@@ -283,6 +349,17 @@ fun KeyjamStudioScreen() {
         }
     }
 
+    if (showSettings) {
+        StudioSettingsDialog(
+            currentName = studioName,
+            onSave = { name ->
+                onStudioNameChange(name)
+                showSettings = false
+            },
+            onDismiss = { showSettings = false },
+        )
+    }
+
     Column(
         Modifier
             .fillMaxSize()
@@ -290,13 +367,24 @@ fun KeyjamStudioScreen() {
             .padding(12.dp)
             .verticalScroll(rememberScrollState())
     ) {
-        Text(
-            "KEYJAM STUDIO",
-            color = KeyjamColors.NeonGreen,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = 22.sp,
-            modifier = Modifier.semantics { heading() }
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                studioName,
+                color = KeyjamColors.NeonGreen,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 22.sp,
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics {
+                        heading()
+                        contentDescription = studioName
+                    }
+            )
+            TextButton(
+                onClick = { showSettings = true },
+                modifier = Modifier.semantics { contentDescription = "Studio settings. Change the studio name." }
+            ) { Text("Settings", color = KeyjamColors.NeonCyan) }
+        }
         Text("Letters: notes  |  Digits: drums", color = KeyjamColors.NeonCyan, fontSize = 12.sp)
         Spacer(Modifier.height(12.dp))
 
@@ -356,7 +444,12 @@ fun KeyjamStudioScreen() {
         )
 
         Spacer(Modifier.height(12.dp))
-        Text("16-step sequencer", color = KeyjamColors.NeonCyan, fontWeight = FontWeight.Bold)
+        Text(
+            "16-step sequencer",
+            color = KeyjamColors.NeonCyan,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.semantics { heading() }
+        )
         rows.forEachIndexed { r, drum ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(drum.name.lowercase().replace('_', ' '), color = KeyjamColors.Text, fontSize = 11.sp, modifier = Modifier.width(78.dp))
@@ -380,7 +473,12 @@ fun KeyjamStudioScreen() {
         }
 
         Spacer(Modifier.height(12.dp))
-        Text("Pinned phrases", color = KeyjamColors.NeonOrange, fontWeight = FontWeight.Bold)
+        Text(
+            "Pinned phrases",
+            color = KeyjamColors.NeonOrange,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.semantics { heading() }
+        )
         pins.toList().forEach { pin ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(
@@ -396,7 +494,12 @@ fun KeyjamStudioScreen() {
         ) { Text("Pin current text") }
 
         Spacer(Modifier.height(12.dp))
-        Text("Sound pads", color = KeyjamColors.NeonCyan, fontWeight = FontWeight.Bold)
+        Text(
+            "Sound pads",
+            color = KeyjamColors.NeonCyan,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.semantics { heading() }
+        )
         val pads = listOf("a", "e", "i", "o", "u", "k", "m", "s") + (0..9).map { it.toString() }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(64.dp),
@@ -426,7 +529,21 @@ fun KeyjamStudioScreen() {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { KeyjamTheme { KeyjamStudioScreen() } }
+        setContent {
+            KeyjamTheme {
+                val context = LocalContext.current
+                var studioName by remember { mutableStateOf(StudioName.load(context)) }
+                // Keep the window/task title in step with the studio name.
+                LaunchedEffect(studioName) { title = studioName }
+                KeyjamStudioScreen(
+                    studioName = studioName,
+                    onStudioNameChange = { new ->
+                        StudioName.save(context, new)
+                        studioName = StudioName.normalize(new)
+                    },
+                )
+            }
+        }
     }
 
     override fun onDestroy() {
